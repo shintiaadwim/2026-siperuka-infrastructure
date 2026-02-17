@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: Y
+      SA_PASSWORD: "YourPassword123!"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/opt/mssql-tools/bin/sqlcmd",
+          "-S",
+          "localhost",
+          "-U",
+          "sa",
+          "-P",
+          "YourPassword123!",
+          "-Q",
+          "SELECT 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ../Backend
+      dockerfile: ../Infrastructure/dockerfiles/backend/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=siperuka;User Id=sa;Password=YourPassword123!;TrustServerCertificate=true;"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    volumes:
+      - ../Backend:/app
+
+  frontend:
+    build:
+      context: ../Frontend
+      dockerfile: ../Infrastructure/dockerfiles/frontend/Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+    depends_on:
+      - backend
+    volumes:
+      - ../Frontend:/app
+
+volumes:
+  sqlserver_data:
